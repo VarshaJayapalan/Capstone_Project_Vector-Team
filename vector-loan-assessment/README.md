@@ -176,7 +176,7 @@ print(final["recommendation_package"].model_dump_json(indent=2))
 ## Testing
 
 ```bash
-pytest -v                                  # 191 tests
+pytest -v                                  # full suite, 314 tests on main
 pytest tests/test_outcomes.py -v           # one file
 python scripts/export_diagram.py --check   # fail if the diagram is stale
 ```
@@ -185,6 +185,9 @@ python scripts/export_diagram.py --check   # fail if the diagram is stale
 |---|---|
 | `tests/test_graph.py` | compilation, topology, reachability, parallel execution, fan-in exactly once, trace completeness, state ownership, determinism, `Decimal` handling, logging privacy |
 | `tests/test_merge.py` | all seven merge cases, downgrade-never-upgrade, no invented values |
+| `tests/test_affordability.py` | P3 instalment and DTI formulas, inclusive band boundaries, verified vs declared income, missing and invalid inputs, injected failures, parity with the graph |
+| `tests/test_p2_real_nodes.py` | real P2 intake and extraction on every scenario, missing bank statement, thin statement confidence |
+| `tests/test_credit.py` | P4 points model, status bands, missing profile, identity fields do not change the score, flag catalogue matches `docs/credit_flags.md` |
 | `tests/test_routing.py` | all four routes, precedence order, every failure mode, routing determinism, explainability |
 | `tests/test_outcomes.py` | the four outcome nodes, packaging guarantees, five failure-path scenarios, no binding language, the demo core |
 
@@ -217,9 +220,14 @@ vector-loan-assessment/
 │   ├── demo.py                   # demo core — shared by the UI and the CLI        [P6]
 │   └── nodes/
 │       ├── _common.py            # audit() and failure-injection helpers            [P1]
+│       ├── intake.py             # validate_intake                                  [P2]
+│       ├── extraction.py         # extract_documents, reads PDFs with pdfplumber    [P2]
+│       ├── affordability.py      # instalment, DTI, disposable income               [P3]
+│       ├── credit_history.py     # credit points, flags, status band                [P4]
 │       ├── merge_evidence.py     # fan-in node — NOT replaced at integration        [P1]
+│       ├── risk.py               # risk_scorer, risk_router                         [P5]
 │       ├── outcomes.py           # four outcome nodes + package_output              [P6]
-│       └── stubs.py              # temporary P2–P5 implementations
+│       └── stubs.py              # original stubs, reference only; used by tests
 ├── app/
 │   └── streamlit_demo.py         # browser demo UI                                  [P6]
 ├── policy/policy.yaml            # thresholds — all educational assumptions         [P5]
@@ -228,7 +236,7 @@ vector-loan-assessment/
 │   └── p6_failure_cases.json     # P6 failure-path and incomplete applicants        [P6]
 ├── notebooks/
 │   └── vector_f1_colab.ipynb     # Colab runner
-├── tests/                        # 191 tests
+├── tests/                        # 314 tests
 ├── scripts/
 │   ├── run_demo.py
 │   ├── scripted_demo.py          # P6 scripted demo / CLI fallback                  [P6]
@@ -238,6 +246,7 @@ vector-loan-assessment/
 │   ├── deliverable_F.md          # StateGraph architecture
 │   ├── deliverable_G.md          # failure and exception paths                      [P6]
 │   ├── deliverable_H.md          # why single-pattern designs are weaker            [P6]
+│   ├── credit_flags.md           # P4 flag catalogue and status bands               [P4]
 │   ├── integration_guide.md      # ← P2–P6 start here
 │   ├── decisions.md              # architecture decision record
 │   └── stategraph.md             # generated diagram
@@ -251,10 +260,10 @@ vector-loan-assessment/
 | Module | Responsibility | Nodes | Status |
 |---|---|---|---|
 | **P1** | Graph architecture and integration | `merge_evidence`, state schema, StateGraph | **complete** |
-| **P2** | Intake and document extraction | `validate_intake`, `extract_documents` | stub |
-| **P3** | Affordability analysis | `affordability_analysis` | stub |
-| **P4** | Credit-history analysis | `credit_history_analysis` | stub |
-| **P5** | Risk scoring and policy router | `risk_scorer`, `risk_router`, `policy.yaml` | stub |
+| **P2** | Intake and document extraction | `validate_intake`, `extract_documents` | **complete** |
+| **P3** | Affordability analysis | `affordability_analysis` | **complete** |
+| **P4** | Credit-history analysis | `credit_history_analysis` | **complete** |
+| **P5** | Risk scoring and policy router | `risk_scorer`, `risk_router`, `policy.yaml` | **complete** |
 | **P6** | Outcome nodes, packaging, demo | four outcome nodes, `package_output`, demo | **complete** |
 
 ---
@@ -285,7 +294,7 @@ def node(state: LoanState) -> dict:   # returns a PARTIAL update
 4. Money is `Decimal`, never `float`.
 5. Honour the `injected_failure(state, node)` hook.
 
-When your module lands, merging is a one-line change to `DEFAULT_NODES` in `src/f1/graph.py`.
+Every node is wired from its real module in `DEFAULT_NODES` in `src/f1/graph.py`. To replace one, change that single entry and keep the node's name and contract.
 
 ---
 
@@ -293,9 +302,9 @@ When your module lands, merging is a one-line change to `DEFAULT_NODES` in `src/
 
 These are deliberate boundaries of an educational prototype, not defects.
 
-1. **Stub analytics are not credit models.** The numbers in `src/f1/nodes/stubs.py` exist to give the graph something real-shaped to route on. They are replaced by P2–P6.
+1. **The affordability and credit rules are not credit models.** P3 uses an illustrative interest rate from `policy/policy.yaml`, and P4's points model is a synthetic rule set. Both need the product rate card and approved rules before any real use.
 2. **Every threshold is an invented assumption.** `policy/policy.yaml` contains no real lender's policy. The scoring weights, DTI bands and confidence floor were chosen so the fixtures produce a spread of outcomes.
-3. **No real document parsing yet.** Extraction confidence is derived from document presence and page count, not from parsing. P2 replaces this.
+3. **Extraction handles only the synthetic PDF layouts.** P2 reads text with pdfplumber from `data/synthetic/documents/`. Real bank statement and payslip formats are not covered.
 4. **No bureau integration.** Credit signals come from the synthetic `credit_profile` attached to each fixture.
 5. **No persistence.** No checkpointer is configured, so runs are not resumable. The compiled graph accepts one if a later requirement needs it.
 6. **No authentication, rate limiting or PII handling.** Out of scope; the data is synthetic throughout.
