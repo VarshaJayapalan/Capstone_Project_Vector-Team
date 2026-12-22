@@ -1,0 +1,46 @@
+policy_version: "0.2.0-educational"
+
+disclaimer: >-
+  Illustrative educational policy thresholds for academic prototyping only.
+  Not real bank underwriting policy. Produces no binding approval or rejection.
+
+risk_bands:
+  low_max: 29
+  medium_max: 59
+
+dti:
+  pass_max: "0.35"
+  marginal_max: "0.45"
+
+extraction:
+  min_confidence: "0.70"
+
+credit:
+  clean_min: 80
+  minor_adverse_min: 60
+
+pricing:
+  nominal_annual_rate: "0.12"
+
+scoring:
+  dti_weight: "0.45"
+  credit_weight: "0.45"
+  penalties:
+    affordability_fail: 15
+    affordability_marginal: 7
+    credit_adverse: 15
+    credit_minor_adverse: 7
+
+routes:
+  LOW: "AUTO_RECOMMENDATION"
+  MEDIUM: "ADDITIONAL_CHECKS"
+  HIGH: "HUMAN_REVIEW"
+  INCOMPLETE: "REQUEST_DOCUMENTS"
+
+branch_failure:
+  on_single_branch_failure: "HUMAN_REVIEW"
+  on_both_branches_failed: "REQUEST_DOCUMENTS"
+  on_missing_branch_output: "HUMAN_REVIEW"
+  on_conflicting_evidence: "HUMAN_REVIEW"
+  on_low_extraction_confidence: "REQUEST_DOCUMENTS"
+  on_invalid_intake: "REQUEST_DOCUMENTS"

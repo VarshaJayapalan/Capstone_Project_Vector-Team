@@ -1,0 +1,3 @@
+﻿# PDFs are binary: never apply line-ending conversion to them.
+*.pdf binary
+
